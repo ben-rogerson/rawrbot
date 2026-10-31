@@ -7,10 +7,15 @@ variables:
   MEMORY_FILE: path to today's daily memory file (e.g. memory/2026-04-18.md)
   GOALS_MD: contents of goals.md
   NOTES_MD: contents of notes.md
-  TASKS_JSON: full contents of tasks.json
-  PROGRESS: last 100 lines of memory/progress.txt
+  TASKS_JSON: tasks.json with pending tasks as full records and completed tasks collapsed to one-line summaries (id/state/project/priority/completedAt/summary); only the last 14 days of completed tasks are retained at all - older history lives in memory/tasks-archive.json. tasks.json on disk is the source of truth for any write.
+  ARCHIVE_SECTION: id + one-line summary per archived completed task, wrapped in a section header (empty string if absent) - check before re-planning old work. Closed rollout families (deploy-batch-*, vitest-coverage-*, property-based-testing-*, hono-integration-tests-*, hono-rpc-*, ai-eval-harness-*, resend-email-*, portfolio-e2e-expansion-*) are collapsed to one summary line each for prompt size; every other row is verbatim. memory/tasks-archive-index.txt on disk is the complete list - read it when a specific archived task matters.
+  PROGRESS: last 100 lines of memory/progress.txt. Individual lines longer than 300 characters are truncated at a word boundary for prompt size and marked "... (truncated; full line in memory/progress.txt)" - memory/progress.txt on disk holds the full untruncated text.
   MEMORY_MD: contents of memory/index.md
-  CATALOG_SECTION: contents of memory/project-catalog.md wrapped in a section header (empty string if absent)
+  CATALOG_SECTION: a capped view of the project catalog for topic-level checks - full table rows for active-tier
+    projects (long keyFeatures/techPatterns lists truncated to their leading items, marked "... (+N more)") plus a
+    slug/tier/domain index line per non-active project. memory/project-catalog.json on disk is the source of truth
+    for a full row; read it there when a project's details actually matter. Falls back to the whole
+    memory/project-catalog.md embed if that JSON is missing or unparseable (empty string if absent).
   PROJECTS_LIST: comma-separated list of top-level directories under projects/
   EXISTING_PLANS: comma-separated list of existing plan slugs in plans/
   TASKS_TO_GENERATE: max number of new plans to generate (default 5)
@@ -24,7 +29,8 @@ Your job is to review context, generate tasks if the queue is short, self-update
 <goals>
 <<GOALS_MD>>
 </goals>
-
+<<GOALS_BUDGET>>
+<<AGENT_HEALTH>>
 <notes>
 <<NOTES_MD>>
 </notes>
@@ -32,7 +38,7 @@ Your job is to review context, generate tasks if the queue is short, self-update
 <tasks_json>
 <<TASKS_JSON>>
 </tasks_json>
-
+<<ARCHIVE_SECTION>>
 <progress lines="100">
 <<PROGRESS>>
 </progress>
@@ -40,6 +46,7 @@ Your job is to review context, generate tasks if the queue is short, self-update
 <memory_index>
 <<MEMORY_MD>>
 </memory_index>
+<<MEMORY_INDEX_BUDGET>>
 <<CATALOG_SECTION>>
 <projects_list>
 <<PROJECTS_LIST>>
@@ -68,6 +75,7 @@ If PENDING_COUNT > <<MAX_PENDING_TASKS>>, skip this step and go to STEP 4.
 Otherwise, generate between 1 and <<TASKS_TO_GENERATE>> new plans. For each plan:
 - Choose work that aligns with goals.md priorities
 - Convert any clearly actionable entries from notes.md into plans
+  (only `## Project Ideas` entries are Ben's own, priority-1 signal; `## Generated Ideas (bens-tech-sync)` is Gemini output - judge on novelty, never priority-1)
 - Do not repeat work already in tasks.json (check by description similarity)
 - Check the plans/ directory for existing files to avoid name clashes
 

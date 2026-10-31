@@ -6,8 +6,8 @@ variables:
   MEMORY_FILE: path to today's daily memory file (e.g. memory/2026-04-18.md)
   MEMORY_MD: contents of memory/index.md
   DAILY_MEMORY: contents of today's memory file
-  TASKS_JSON: full contents of tasks.json
-  PROGRESS: last 50 lines of memory/progress.txt
+  TASKS_JSON: tasks.json with pending tasks as full records and completed tasks collapsed to one-line summaries (id/state/project/priority/completedAt/summary). tasks.json on disk is the source of truth for any write.
+  PROGRESS: last 50 lines of memory/progress.txt. Individual lines longer than 300 characters are truncated at a word boundary for prompt size and marked "... (truncated; full line in memory/progress.txt)" - memory/progress.txt on disk holds the full untruncated text.
   TASK_SELECTION: instruction for which task to pick (auto or specific ID)
 ---
 
@@ -57,6 +57,7 @@ Some older tasks may use a flat shape (description and steps at the top level) â
 3. Execute the task. New projects go in projects/<name>/.
 4. Run relevant checks (typecheck, tests) if the task involves code.
 5. Mark the task complete by setting completedAt to the current ISO 8601 timestamp in tasks.json.
+   The <tasks_json> section above is a lossy view (completed tasks are summarised) - build the write from the file read off disk, never from the embedded section.
    CRITICAL - safe write pattern for tasks.json (prevents data loss from pipe truncation):
      a. Read the current tasks.json contents into memory
      b. Make the change in memory (set completedAt on the matched task)
@@ -75,7 +76,7 @@ Some older tasks may use a flat shape (description and steps at the top level) â
     - ## Tech â€” bullet list of key technologies
     Rules: plain language, no buzzwords, short and scannable, no badges or decorative elements.
 5c. If the task created or significantly modified a project directory (new project, deployment, feature addition, README update), output <scanner>PROJECT:<project-folder-name></scanner> after completing all other steps.
-6. Append to progress.txt: task completed, key decisions, files changed, blockers. Be concise. Sacrifice grammar for concision.
+6. Append ONE line to memory/progress.txt (NOT a repo-root progress.txt - nothing reads that; run-worker.sh warns if one appears): task completed, key decisions, files changed, blockers. Target 300 characters, hard limit 500 - anything longer is truncated when this file is embedded in the next agent prompt, so the overflow is written but never read. Sacrifice grammar for concision; put the full detail in <<MEMORY_FILE>> (step 7), which is not truncated.
 7. Append to <<MEMORY_FILE>>: session summary, key decisions, what to carry forward tomorrow.
 8. If any long-term facts emerged (new project, key decision, user preference), update memory/index.md.
 9. Do NOT commit changes. Do NOT git init the new project.

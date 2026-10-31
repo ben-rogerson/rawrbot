@@ -26,11 +26,15 @@ PYEOF
     exit 0
 fi
 
+# Capture stdin before the heredoc below replaces python's fd 0
+NEW_TASK_JSON="$(cat)"
+export NEW_TASK_JSON
+
 python3 - "$TASKS_FILE" <<'PYEOF'
 import json, sys, os
 
 tasks_file = sys.argv[1]
-new_task = json.load(sys.stdin)
+new_task = json.loads(os.environ["NEW_TASK_JSON"])
 
 if os.path.exists(tasks_file):
     data = json.load(open(tasks_file))

@@ -58,4 +58,9 @@ with open(events_path, 'a') as f:
     f.write(json.dumps(entry) + '\n')
 PYEOF
 
+# launchd agent health (read-only). Once per local day across worker/planner/cleanup,
+# so this weekly run only fires it if nothing else has today. Never fails cleanup.
+AGENT_CHECK_ONCE_PER_DAY="${AGENT_CHECK_ONCE_PER_DAY:-1}" bash "$SCRIPT_DIR/check-agents.sh" \
+  || echo "cleanup: agent check reported unacked errors or failed (see output above)" >&2
+
 echo "cleanup: done"

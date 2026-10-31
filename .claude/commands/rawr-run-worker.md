@@ -23,7 +23,7 @@ argument-hint: "[task-id]"
 
 3. Relay each monitor event to the user as it arrives (e.g. "run-worker: targeting task '...'", "run-worker: calling claude...").
 
-4. When you see `run-worker: task executed` or `run-worker: all tasks already complete` in the monitor events, stop monitoring and report what was done (check the last line of `memory/progress.txt` for a summary).
+4. When you see `run-worker: task executed`, `run-worker: all tasks already complete`, or `run-worker: no pending tasks, skipping claude` (shell precheck, no Claude run) in the monitor events, stop monitoring and report what was done (check the last line of `memory/progress.txt` for a summary).
 
 ## Usage
 

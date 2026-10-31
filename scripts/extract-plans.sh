@@ -89,11 +89,23 @@ except FileNotFoundError:
     tasks = []
 
 existing_ids = {t["id"] for t in tasks}
+
+# Also skip ids already in the completed-task archive
+archive_path = os.path.join(workdir, "memory", "tasks-archive.json")
+try:
+    with open(archive_path) as f:
+        archived_ids = {t["id"] for t in json.load(f).get("tasks", [])}
+except (FileNotFoundError, json.JSONDecodeError):
+    archived_ids = set()
+
 added = []
 
 for slug in slugs:
     if slug in existing_ids:
         print(f"[extract-plans] SKIP {slug} - already in tasks.json")
+        continue
+    if slug in archived_ids:
+        print(f"[extract-plans] SKIP {slug} - already completed (memory/tasks-archive.json)")
         continue
     plan = parse_plan(slug)
     tasks.append(plan)

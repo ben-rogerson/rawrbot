@@ -6,8 +6,13 @@ variables:
   TODAY: current date (YYYY-MM-DD)
   MEMORY_FILE: path to today's daily memory file (e.g. memory/2026-04-18.md)
   GOALS_MD: contents of goals.md
-  TASKS_JSON: full contents of tasks.json
-  CATALOG_SECTION: contents of memory/project-catalog.md wrapped in a section header (empty string if absent)
+  TASKS_JSON: tasks.json with pending tasks as full records and completed tasks collapsed to one-line summaries (id/state/project/priority/completedAt/summary); only the last 14 days of completed tasks are retained at all - older history lives in memory/tasks-archive.json. tasks.json on disk is the source of truth for any write.
+  ARCHIVE_SECTION: id + one-line summary per archived completed task, wrapped in a section header (empty string if absent) - use for duplication checks. Closed rollout families (deploy-batch-*, vitest-coverage-*, property-based-testing-*, hono-integration-tests-*, hono-rpc-*, ai-eval-harness-*, resend-email-*, portfolio-e2e-expansion-*) are collapsed to one summary line each for prompt size; every other row is verbatim. memory/tasks-archive-index.txt on disk is the complete list - read it when a specific archived task matters.
+  CATALOG_SECTION: a capped view of the project catalog for topic-level checks - full table rows for active-tier
+    projects (long keyFeatures/techPatterns lists truncated to their leading items, marked "... (+N more)") plus a
+    slug/tier/domain index line per non-active project. memory/project-catalog.json on disk is the source of truth
+    for a full row; read it there when a project's details actually matter. Falls back to the whole
+    memory/project-catalog.md embed if that JSON is missing or unparseable (empty string if absent).
   STAGED_COUNT: number of staged plan files
   PLANS_CONTENT: concatenated contents of all staged plan files separated by dashes
   DECISIONS_FILE: temp file path to write the decisions JSON output
@@ -25,7 +30,7 @@ Your job is to evaluate staged plan files and make a decision on each one: appro
 <tasks_json>
 <<TASKS_JSON>>
 </tasks_json>
-<<CATALOG_SECTION>>
+<<ARCHIVE_SECTION>><<CATALOG_SECTION>>
 <staged_plans count="<<STAGED_COUNT>>">
 <<PLANS_CONTENT>>
 </staged_plans>
