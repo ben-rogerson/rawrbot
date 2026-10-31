@@ -60,6 +60,7 @@ def parse_plan(slug):
     added_by_match = re.search(r'\*\*addedBy:\*\*\s*(\S+)', content)
     priority_match = re.search(r'\*\*priority:\*\*\s*(\S+)', content)
     project = project_match.group(1).strip() if project_match else ""
+    repo_match = re.search(r'\*\*repo:\*\*\s*(~?/\S+)', content)
     added_by = added_by_match.group(1).strip() if added_by_match else "agent"
     priority = priority_match.group(1).strip() if priority_match else "medium"
 
@@ -73,6 +74,7 @@ def parse_plan(slug):
             "source": "plan",
             "project": project,
             "priority": priority,
+            **({"repo": repo_match.group(1)} if repo_match else {}),
         },
         "attempts": [],
         "createdAt": now,

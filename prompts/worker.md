@@ -41,6 +41,7 @@ Task schema in tasks.json â€” each task uses the envelope shape:
     "roughSteps": ["step 1", "step 2"],
     "source": "plan|scanner|user",
     "project": "folder-name",
+    "repo": "~/Projects/<name>  (optional - only for work in a repo outside this workspace)",
     "priority": "high|medium|low"
   },
   "attempts": [],
@@ -55,6 +56,7 @@ Some older tasks may use a flat shape (description and steps at the top level) â
 2. <<TASK_SELECTION>>
    When marking a task complete, match it by its "id" field. If a task has no "id" field, match by description. Set completedAt to the current ISO 8601 timestamp on the matched task only.
 3. Execute the task. New projects go in projects/<name>/.
+   If the task has draft.repo, do the work in that repo instead: cd into it, read its CLAUDE.md and follow it, and change nothing outside it. Ben runs other sessions there and often has uncommitted work, so: never commit, never `git checkout`/`git restore`/`git stash`/`git reset`, delete only files you created (never a directory), and run `git status` before and after - report the files you changed in the progress line. Leave your changes uncommitted for Ben to review. All bookkeeping (tasks.json, memory/, progress.txt) still happens in <<WORKDIR>>.
 4. Run relevant checks (typecheck, tests) if the task involves code.
 5. Mark the task complete by setting completedAt to the current ISO 8601 timestamp in tasks.json.
    The <tasks_json> section above is a lossy view (completed tasks are summarised) - build the write from the file read off disk, never from the embedded section.

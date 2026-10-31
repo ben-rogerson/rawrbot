@@ -40,7 +40,11 @@ _run_claude_once() {
   timeout_flag=$(mktemp)
   rm -f "$timeout_flag"
 
-  claude --dangerously-skip-permissions \
+  # CLAUDE_ADD_DIRS: space-separated extra dirs the session may work in (paths without spaces).
+  local add_dirs=()
+  for d in ${CLAUDE_ADD_DIRS:-}; do add_dirs+=(--add-dir "$d"); done
+
+  claude --dangerously-skip-permissions ${add_dirs[@]+"${add_dirs[@]}"} \
     --output-format stream-json --verbose --include-partial-messages \
     -p "$(cat "$prompt_file")" \
     > "$log_file" 2>&1 &

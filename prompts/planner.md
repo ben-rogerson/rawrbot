@@ -75,7 +75,7 @@ If PENDING_COUNT > <<MAX_PENDING_TASKS>>, skip this step and go to STEP 4.
 Otherwise, generate between 1 and <<TASKS_TO_GENERATE>> new plans. For each plan:
 - Choose work that aligns with goals.md priorities
 - Convert any clearly actionable entries from notes.md into plans
-  (only `## Project Ideas` entries are Ben's own, priority-1 signal; `## Generated Ideas (bens-tech-sync)` is Gemini output - judge on novelty, never priority-1)
+  (an entry starting `[name]` is work in Ben's own repo ~/Projects/<name> - set **repo:** to that path, and keep the work scoped to that repo; only `## Project Ideas` entries are Ben's own, priority-1 signal; `## Generated Ideas (bens-tech-sync)` is Gemini output - judge on novelty, never priority-1)
 - Do not repeat work already in tasks.json (check by description similarity)
 - Check the plans/ directory for existing files to avoid name clashes
 
@@ -99,6 +99,7 @@ Use this exact format for each plan file:
 
 ## Meta
 - **project:** <folder-name under projects/>
+- **repo:** <~/Projects/<name> - ONLY for notes.md entries tagged [name]; omit this line otherwise>
 - **addedBy:** agent
 
 Do NOT include commit steps - the execution agent handles commits separately.

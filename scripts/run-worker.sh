@@ -312,6 +312,21 @@ echo "run-worker: starting ($(date '+%Y-%m-%d %H:%M'))"
 [ -n "$TASK_ID" ] && echo "run-worker: targeting task '$TASK_ID'"
 echo "run-worker: calling claude (task execution may take several minutes)..."
 TARGET="${TASK_ID:-auto}"
+# Tasks with draft.repo work in another repo; give claude access to those dirs.
+CLAUDE_ADD_DIRS=$(python3 -c "
+import json, os
+try:
+    data = json.load(open('${WORKDIR}/tasks.json'))
+    tasks = data.get('tasks', data) if isinstance(data, dict) else data
+    for t in tasks:
+        r = (t.get('draft') or {}).get('repo') if isinstance(t, dict) and not t.get('completedAt') else None
+        if r and os.path.isdir(os.path.expanduser(r)):
+            print(os.path.expanduser(r))
+except Exception:
+    pass
+" 2>/dev/null | sort -u | paste -sd' ' -) || CLAUDE_ADD_DIRS=""
+export CLAUDE_ADD_DIRS
+[ -n "$CLAUDE_ADD_DIRS" ] && echo "run-worker: extra repo dirs: $CLAUDE_ADD_DIRS"
 log_event "worker" "start" "targeting task $TARGET"
 CLAUDE_RC=0
 run_claude "$PROMPT_FILE" "$LOG_FILE" || CLAUDE_RC=$?
