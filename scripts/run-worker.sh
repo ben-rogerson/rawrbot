@@ -329,7 +329,26 @@ export CLAUDE_ADD_DIRS
 [ -n "$CLAUDE_ADD_DIRS" ] && echo "run-worker: extra repo dirs: $CLAUDE_ADD_DIRS"
 log_event "worker" "start" "targeting task $TARGET"
 CLAUDE_RC=0
+REPO_GUARD_SNAP=""
+if [ -n "$CLAUDE_ADD_DIRS" ]; then
+  REPO_GUARD_SNAP="${LOG_FILE%.jsonl}.repo-guard.json"
+  python3 "${SCRIPT_DIR}/repo-guard.py" snapshot "$REPO_GUARD_SNAP" $CLAUDE_ADD_DIRS || REPO_GUARD_SNAP=""
+fi
 run_claude "$PROMPT_FILE" "$LOG_FILE" || CLAUDE_RC=$?
+# Repo guard: Ben's pre-existing uncommitted files in a target repo must be untouched. Alert only, never revert.
+if [ -n "$REPO_GUARD_SNAP" ]; then
+  CLOBBERED=$(python3 "${SCRIPT_DIR}/repo-guard.py" check "$REPO_GUARD_SNAP" 2>&1 || echo "repo-guard check failed")
+  if [ -n "$CLOBBERED" ]; then
+    log_event "worker" "warning" "repo guard: pre-existing uncommitted files changed: $(echo "$CLOBBERED" | paste -sd, -)"
+    echo "run-worker: WARNING: worker changed files that were already uncommitted:" >&2
+    echo "$CLOBBERED" | sed 's/^/  /' >&2
+    if [ -n "${TELEGRAM_BOT_TOKEN}" ] && [ -n "${TELEGRAM_CHAT_ID}" ]; then
+      curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+        --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+        --data-urlencode "text=rawr worker touched your uncommitted files: ${CLOBBERED}" > /dev/null || true
+    fi
+  fi
+fi
 if [ "$CLAUDE_RC" != "0" ]; then
   # Same shape as run-planner/run-auditor: every non-zero rc (124 timeout,
   # 75 host never online, claude's own error exit) gets an error event and
@@ -372,14 +391,6 @@ if echo "$OUTPUT" | grep -q '<promise>NOT_FOUND</promise>'; then
   exit 1
 fi
 
-# Only notify if a task was actually executed (not when all tasks are already complete)
-if echo "$OUTPUT" | grep -q '<promise>COMPLETE</promise>'; then
-  echo "run-worker: all tasks already complete, nothing to do"
-  log_event "worker" "skip" "all tasks already complete"
-  exit 0
-fi
-
-echo "run-worker: task executed"
 
 # Which task ids newly gained a completedAt during this run? Set difference
 # against the pre-run snapshot, so a concurrent archive removing an old
@@ -435,6 +446,15 @@ if changed:
     print('run-worker: state=done on ' + ','.join(changed))
 " || echo "run-worker: WARNING: could not set state=done on completed tasks" >&2
 fi
+
+# COMPLETE means "nothing to do" only if this run completed nothing - the agent
+# also prints it after finishing the last pending task.
+if echo "$OUTPUT" | grep -q '<promise>COMPLETE</promise>' && [ -z "$NEWLY_COMPLETED" ]; then
+  echo "run-worker: all tasks already complete, nothing to do"
+  log_event "worker" "skip" "all tasks already complete"
+  exit 0
+fi
+echo "run-worker: task executed"
 
 # Handoff validation: if no promise tag, verify a task was actually marked complete
 if ! echo "$OUTPUT" | grep -qE '<promise>(COMPLETE|NOT_FOUND)</promise>'; then
