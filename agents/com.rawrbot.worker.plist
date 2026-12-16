@@ -12,20 +12,6 @@
 
 	<key>StartCalendarInterval</key>
 	<array>
-		<!-- Hourly on Saturday -->
-		<dict>
-			<key>Weekday</key>
-			<integer>6</integer>
-			<key>Minute</key>
-			<integer>0</integer>
-		</dict>
-		<!-- Hourly on Sunday -->
-		<dict>
-			<key>Weekday</key>
-			<integer>0</integer>
-			<key>Minute</key>
-			<integer>0</integer>
-		</dict>
 		<!-- 7am Monday-Friday -->
 		<dict>
 			<key>Weekday</key>

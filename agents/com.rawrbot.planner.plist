@@ -30,24 +30,6 @@
 			<key>Minute</key>
 			<integer>0</integer>
 		</dict>
-		<!-- 7am Saturday -->
-		<dict>
-			<key>Weekday</key>
-			<integer>6</integer>
-			<key>Hour</key>
-			<integer>7</integer>
-			<key>Minute</key>
-			<integer>0</integer>
-		</dict>
-		<!-- 7am Sunday -->
-		<dict>
-			<key>Weekday</key>
-			<integer>0</integer>
-			<key>Hour</key>
-			<integer>7</integer>
-			<key>Minute</key>
-			<integer>0</integer>
-		</dict>
 	</array>
 
 	<key>StandardOutPath</key>

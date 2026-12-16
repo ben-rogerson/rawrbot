@@ -87,10 +87,10 @@ build a CLI tool that summarises my git activity for the week
 | Agent   | Mon      | Tue      | Wed      | Thu      | Fri      | Sat    | Sun    |
 | :------ | :------- | :------- | :------- | :------- | :------- | :----- | :----- |
 | Auditor | 6:30am   | 6:30am   | 6:30am   | 6:30am   | 6:30am   | 6:30am | 6:30am |
-| Planner | 7:00am   | -        | -        | -        | 7:00am   | 7:00am | 7:00am |
-| Worker  | 7am, 9am | 7am, 9am | 7am, 9am | 7am, 9am | 7am, 9am | hourly | hourly |
+| Planner | 7:00am   | -        | -        | -        | 7:00am   | -      | -      |
+| Worker  | 7am, 9am | 7am, 9am | 7am, 9am | 7am, 9am | 7am, 9am | -      | -      |
 
-The sequencing is intentional: auditor runs at 6:30am to approve any staged plans before the worker fires at 7am. The 9am worker run catches plans generated that same morning (e.g. from the planner on Mon/Fri). On weekends the worker runs every hour, so the turnaround from plan to execution is at most ~90 minutes.
+The sequencing is intentional: auditor runs at 6:30am to approve any staged plans before the worker fires at 7am. The 9am worker run catches plans generated that same morning (e.g. from the planner on Mon/Fri). The worker does not run on weekends, so plans approved on Saturday or Sunday wait until 7am Monday.
 
 Agents are scheduled via launchd (macOS native Launch Agents). Launch agents are more reliable than cron jobs because and can be easily managed.
 
