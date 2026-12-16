@@ -12,8 +12,42 @@
 
 	<key>StartCalendarInterval</key>
 	<array>
-		<!-- 6:30am daily (before worker at 7am, so approved plans are ready same day) -->
+		<!-- 6:30am Monday-Friday (before worker at 7am, so approved plans are ready same day) -->
 		<dict>
+			<key>Weekday</key>
+			<integer>1</integer>
+			<key>Hour</key>
+			<integer>6</integer>
+			<key>Minute</key>
+			<integer>30</integer>
+		</dict>
+		<dict>
+			<key>Weekday</key>
+			<integer>2</integer>
+			<key>Hour</key>
+			<integer>6</integer>
+			<key>Minute</key>
+			<integer>30</integer>
+		</dict>
+		<dict>
+			<key>Weekday</key>
+			<integer>3</integer>
+			<key>Hour</key>
+			<integer>6</integer>
+			<key>Minute</key>
+			<integer>30</integer>
+		</dict>
+		<dict>
+			<key>Weekday</key>
+			<integer>4</integer>
+			<key>Hour</key>
+			<integer>6</integer>
+			<key>Minute</key>
+			<integer>30</integer>
+		</dict>
+		<dict>
+			<key>Weekday</key>
+			<integer>5</integer>
 			<key>Hour</key>
 			<integer>6</integer>
 			<key>Minute</key>
@@ -22,10 +56,10 @@
 	</array>
 
 	<key>StandardOutPath</key>
-	<string>/dev/null</string>
+	<string>__REPO_DIR__/logs/auditor.log</string>
 
 	<key>StandardErrorPath</key>
-	<string>/dev/null</string>
+	<string>__REPO_DIR__/logs/auditor.log</string>
 
 	<key>WorkingDirectory</key>
 	<string>__REPO_DIR__</string>

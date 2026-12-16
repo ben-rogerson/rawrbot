@@ -33,10 +33,10 @@
 	</array>
 
 	<key>StandardOutPath</key>
-	<string>/dev/null</string>
+	<string>__REPO_DIR__/logs/planner.log</string>
 
 	<key>StandardErrorPath</key>
-	<string>/dev/null</string>
+	<string>__REPO_DIR__/logs/planner.log</string>
 
 	<key>WorkingDirectory</key>
 	<string>__REPO_DIR__</string>
