@@ -321,6 +321,16 @@ archive_section = build_archive_section(workdir)
 # on disk in memory/project-catalog.json.
 CATALOG_FIELD_MAX = 600
 CATALOG_AI_MAX = 200
+# Whole-section byte budget. The per-field caps bound a row, not the section:
+# it grows with every active project. Over budget, the field caps step down
+# until the section fits; every active row and every index line is always kept.
+# At the floor an over-budget section is embedded anyway with a stderr warning.
+CATALOG_SECTION_MAX_KB = 24
+CATALOG_CAP_STEPS = [(CATALOG_FIELD_MAX, CATALOG_AI_MAX), (450, 160), (300, 120), (200, 80), (120, 60)]
+try:
+    CATALOG_SECTION_MAX_KB = float(os.environ.get("CATALOG_SECTION_MAX_KB") or CATALOG_SECTION_MAX_KB)
+except ValueError:
+    pass
 def build_catalog_section(workdir):
     def md_fallback():
         catalog_md = read_file(os.path.join(workdir, "memory/project-catalog.md"), "")
@@ -359,25 +369,38 @@ def build_catalog_section(workdir):
             return ", ".join(items)
         except Exception:
             return cell(v)
+    missing = [cell(p.get("slug")) for p in projects if not p.get("fleetStatus")]
+    if missing:
+        print(f"catalog: {len(missing)} row(s) with no fleetStatus: {', '.join(missing)}", file=sys.stderr)
     active = [p for p in projects if p.get("fleetStatus") == "active"]
     others = [p for p in projects if p.get("fleetStatus") != "active"]
     if not active:
         return md_fallback()
     updated = str(data.get("updatedAt", ""))[:10]
-    lines = [f"## Project Catalog ({updated}) - active tier, long fields capped", ""]
-    lines += ["| Slug | Domain | Key Features | Tech Patterns | AI | Deployed |",
-              "|---|---|---|---|---|---|"]
-    for p in active:
-        lines.append("| " + " | ".join([
-            cell(p.get("slug")), cell(p.get("domain")),
-            capped(p.get("keyFeatures"), CATALOG_FIELD_MAX),
-            capped(p.get("techPatterns"), CATALOG_FIELD_MAX),
-            capped(p.get("aiIntegration"), CATALOG_AI_MAX),
-            "yes" if p.get("deployed") else "no"]) + " |")
-    lines += ["", "### Non-active tiers (index only)", ""]
-    for p in others:
-        lines.append(f"- {cell(p.get('slug'))} ({cell(p.get('fleetStatus')) or 'unknown'}) - {cell(p.get('domain'))}")
-    return "\n<project_catalog>\n" + "\n".join(lines) + "\n</project_catalog>\n"
+    def render(field_max, ai_max):
+        lines = [f"## Project Catalog ({updated}) - active tier, long fields capped", ""]
+        lines += ["| Slug | Domain | Key Features | Tech Patterns | AI | Deployed |",
+                  "|---|---|---|---|---|---|"]
+        for p in active:
+            lines.append("| " + " | ".join([
+                cell(p.get("slug")), cell(p.get("domain")),
+                capped(p.get("keyFeatures"), field_max),
+                capped(p.get("techPatterns"), field_max),
+                capped(p.get("aiIntegration"), ai_max),
+                "yes" if p.get("deployed") else "no"]) + " |")
+        lines += ["", "### Non-active tiers (index only)", ""]
+        for p in others:
+            lines.append(f"- {cell(p.get('slug'))} ({cell(p.get('fleetStatus')) or 'unknown'}) - {cell(p.get('domain'))}")
+        return "\n<project_catalog>\n" + "\n".join(lines) + "\n</project_catalog>\n"
+    cap = int(CATALOG_SECTION_MAX_KB * 1024)
+    for field_max, ai_max in CATALOG_CAP_STEPS:
+        section = render(field_max, ai_max)
+        if len(section.encode("utf-8")) <= cap:
+            return section
+    print(f"WARNING: <project_catalog> is {len(section.encode('utf-8'))} bytes at the floor field caps "
+          f"({field_max}/{ai_max}), over the {CATALOG_SECTION_MAX_KB:g}KB budget; embedded anyway",
+          file=sys.stderr)
+    return section
 
 catalog_section = build_catalog_section(workdir)
 
@@ -441,8 +464,9 @@ run_claude "$PROMPT_FILE" "$LOG_FILE" || RC=$?
 if [ "$RC" != "0" ]; then
   # set -e used to kill the script here with no event; record why, keep the rc
   # so launchd/check-agents still see the failure.
-  log_event "auditor" "error" "$(claude_failure_detail "$LOG_FILE" "$RC")"
-  echo "run-auditor: ERROR: $(claude_failure_detail "$LOG_FILE" "$RC") (log: $LOG_FILE)" >&2
+  FAIL_EVENT=$(claude_failure_event "$RC")
+  log_event "auditor" "$FAIL_EVENT" "$(claude_failure_detail "$LOG_FILE" "$RC")"
+  echo "run-auditor: $FAIL_EVENT: $(claude_failure_detail "$LOG_FILE" "$RC") (log: $LOG_FILE)" >&2
   exit "$RC"
 fi
 echo "run-auditor: claude finished (log: $LOG_FILE), processing decisions..."

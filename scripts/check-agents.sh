@@ -17,6 +17,9 @@
 #   - spawn-failed  launchctl: job state spawn failed / penalty box / exit 78 ERROR
 #   - not-loaded    plist installed but launchd has no such service       WARN
 #   - nonzero-exit  last exit code non-zero (log path printed)            WARN
+#                   (not for a keepalive agent whose job state is running:
+#                   its last exit is the restart; printed as an ok note)
+#                   (not for a SKIP_EXITS code: the agent chose not to run)
 #
 # ProgramArguments is PARSED (plutil -> json), never grepped: e2e-suite and
 # fleet-probe mention the old pnpm path in XML comments and are fine.
@@ -40,7 +43,8 @@
 # Exit: 0 = no unacked ERROR, 1 = unacked ERROR(s), 2 = the check itself failed.
 #
 # Recording (skipped when RECORD=0, and by default when LAUNCH_AGENTS_DIR is
-# overridden for fixtures): writes logs/agent-check.state.json (summary, each
+# overridden for fixtures): serialises runs on logs/agent-check.state.json.lock
+# (flock, whole run), writes logs/agent-check.state.json (summary, each
 # matched ack with age/owner/cause, acks that matched nothing with the date
 # they first did so, and ack scope misses - all for the planner's <agent_health>), appends one agent-check event to rawr-events.log,
 # and sends Telegram ONLY when the set of unacked ERROR labels changes.
@@ -78,7 +82,7 @@ export CA_MAX_AGE_MIN="${AGENT_CHECK_MAX_AGE_MIN:-}"
 export CA_UID="$(id -u)"
 
 python3 - <<'PYEOF'
-import datetime, glob, json, os, re, shlex, subprocess, sys, urllib.parse, urllib.request
+import datetime, fcntl, glob, json, os, re, shlex, subprocess, sys, urllib.parse, urllib.request
 
 E = os.environ
 root, agents_dir = E["CA_ROOT"], E["CA_AGENTS_DIR"]
@@ -100,6 +104,16 @@ def load_json(path, default):
             return json.load(f)
     except FileNotFoundError:
         return default
+
+# Planner and worker both start at 07:00:05 on planner days. Held until process
+# exit, so the second caller reads the first's state and takes the same-day branch.
+if record:
+    try:
+        os.makedirs(os.path.dirname(state_path), exist_ok=True)
+        lock_file = open(state_path + ".lock", "w")
+        fcntl.flock(lock_file, fcntl.LOCK_EX)
+    except Exception as e:
+        out(f"WARNING: running without lock: {e}")
 
 try:
     prev_state = load_json(state_path, {}) if record or once else {}
@@ -209,10 +223,16 @@ files = sorted(glob.glob(os.path.join(agents_dir, "com.rawrbot.*.plist"))
                + glob.glob(os.path.join(agents_dir, "com.ben.*.plist")))
 out(f"scanning {len(files)} agent plist(s) in {agents_dir}")
 
+# Exit codes that mean "skipped by design", per agent. Printed as an ok note.
+SKIP_EXITS = {"com.rawrbot.e2e-suite": {4: "host asleep on battery"}}
+for _runner in ("worker", "auditor", "planner"):
+    SKIP_EXITS[f"com.rawrbot.{_runner}"] = {76: "host asleep on battery"}
+
 results = []  # {label, findings:[{kind, severity, detail, ack}]}
 for path in files:
     label = os.path.basename(path)[:-len(".plist")]
     findings = []
+    note = ""
 
     def add(kind, severity, detail, code=None):
         ack, miss = find_ack(label, kind, code)
@@ -264,12 +284,17 @@ for path in files:
                     add("spawn-failed", "ERROR",
                         f"job state={job or '?'}, last exit={last or '?'}, program={st.get('program', '?')}"
                         + (", penalty box" if "penalty box" in props else ""))
+                elif "keepalive" in props and job == "running" and code not in (None, 0):
+                    # A KeepAlive server's only recorded exit is the SIGTERM that restarted it.
+                    note = f" (keepalive, restarted after exit={code})"
+                elif code in SKIP_EXITS.get(label, {}):
+                    note = f" (skipped, exit={code}: {SKIP_EXITS[label][code]})"
                 elif code not in (None, 0):
                     add("nonzero-exit", "WARN", f"last exit={last}; log {log_path}", code)
     results.append({"label": label, "findings": findings})
 
     if not findings:
-        out(f"  ok     {label}")
+        out(f"  ok     {label}{note}")
     for f in findings:
         tag = f["severity"] if not f["ack"] else f"acked {f['severity'].lower()}"
         extra = f" [ack {ack_age(f['ack'])} old, owner {f['ack'].get('owner', '?')}: {f['ack'].get('cause', '')}]" if f["ack"] else ""

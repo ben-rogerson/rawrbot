@@ -354,8 +354,9 @@ if [ "$CLAUDE_RC" != "0" ]; then
   # 75 host never online, claude's own error exit) gets an error event and
   # keeps its rc. Only 124 used to be caught; the rest fell through to result
   # parsing of an empty/partial log and left no event.
-  log_event "worker" "error" "$(claude_failure_detail "$LOG_FILE" "$CLAUDE_RC")"
-  echo "run-worker: ERROR: $(claude_failure_detail "$LOG_FILE" "$CLAUDE_RC") (log: $LOG_FILE)" >&2
+  FAIL_EVENT=$(claude_failure_event "$CLAUDE_RC")
+  log_event "worker" "$FAIL_EVENT" "$(claude_failure_detail "$LOG_FILE" "$CLAUDE_RC")"
+  echo "run-worker: $FAIL_EVENT: $(claude_failure_detail "$LOG_FILE" "$CLAUDE_RC") (log: $LOG_FILE)" >&2
   exit "$CLAUDE_RC"
 fi
 echo "run-worker: claude finished (log: $LOG_FILE), processing result..."

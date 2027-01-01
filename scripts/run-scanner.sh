@@ -56,8 +56,16 @@ def read_file(path, default="(not found)"):
     except FileNotFoundError:
         return default
 
-readme = read_file(os.path.join(project_path, "README.md"))
-pkg = read_file(os.path.join(project_path, "package.json"))
+def cap_bytes(text, limit, filename):
+    raw = text.encode()
+    if len(raw) <= limit:
+        return text
+    head = raw[:limit].decode(errors="ignore")
+    return f"{head}\n[... truncated: {limit} of {len(raw)} bytes shown; read {filename} on disk for the rest]"
+
+readme = cap_bytes(read_file(os.path.join(project_path, "README.md")),
+                   int(os.environ.get("SCANNER_README_MAX_BYTES", 24576)), "README.md")
+pkg = cap_bytes(read_file(os.path.join(project_path, "package.json")), 8192, "package.json")
 
 src_path = os.path.join(project_path, "src")
 src_listing = "\n".join(sorted(os.listdir(src_path))) if os.path.isdir(src_path) else "(no src/ directory)"
@@ -70,8 +78,17 @@ if os.path.exists(catalog_path):
     try:
         with open(catalog_path) as f:
             catalog = json.load(f)
-        catalog_context = json.dumps(catalog, indent=2)
-        is_new = project_slug not in [p["slug"] for p in catalog.get("projects", [])]
+        projects = catalog.get("projects", [])
+        target = next((p for p in projects if p["slug"] == project_slug), None)
+        others = sorted((p for p in projects if p["slug"] != project_slug), key=lambda p: p["slug"])
+        is_new = target is None
+        catalog_context = "\n".join([
+            "This project's current row:",
+            json.dumps(target, separators=(",", ":")) if target else "(new project - no row yet)",
+            "",
+            f"Index of the other {len(others)} projects (slug | fleetStatus | domain | purpose, clipped); full rows live at memory/project-catalog.json:",
+            *(f"{p['slug']} | {p.get('fleetStatus', '-')} | {p.get('domain', '-')} | {(p.get('purpose') or '-')[:100]}" for p in others),
+        ])
     except (json.JSONDecodeError, KeyError) as e:
         print(f"run-scanner: warning: could not parse project-catalog.json: {e}", file=sys.stderr, flush=True)
 
@@ -134,6 +151,7 @@ if template.startswith('---'):
 replacements = {
     '<<WORKDIR>>': workdir,
     '<<PROJECT_SLUG>>': project_slug,
+    '<<PROJECT_PATH>>': project_path,
     '<<README>>': readme,
     '<<PKG>>': pkg,
     '<<SRC_LISTING>>': src_listing,
@@ -153,7 +171,13 @@ cd "${WORKDIR}"
 echo "run-scanner: starting for '$PROJECT_SLUG' ($(date '+%Y-%m-%d %H:%M'))"
 echo "run-scanner: calling claude..."
 log_event "scanner" "start" "$PROJECT_SLUG"
-run_claude "$PROMPT_FILE" "$LOG_FILE"
+RC=0
+run_claude "$PROMPT_FILE" "$LOG_FILE" || RC=$?
+if [ "$RC" != "0" ]; then
+  log_event "scanner" "$(claude_failure_event "$RC")" "$(claude_failure_detail "$LOG_FILE" "$RC")"
+  echo "run-scanner: $(claude_failure_detail "$LOG_FILE" "$RC") (log: $LOG_FILE)" >&2
+  exit "$RC"
+fi
 echo "run-scanner: claude finished (log: $LOG_FILE), processing tasks..."
 
 # Handoff validation: verify catalog was updated
