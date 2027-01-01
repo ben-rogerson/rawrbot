@@ -66,6 +66,8 @@ entry = {'ts': datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),
 with open(os.environ.get('RAWR_EVENTS_LOG') or '${WORKDIR}/rawr-events.log', 'a') as f:
     f.write(json.dumps(entry) + '\n')
 "
+  # Copy the agent's state to data-hub when a run ends or skips. Not in tests, which set RAWR_EVENTS_LOG.
+  if [ "$event" != "start" ] && [ -z "${RAWR_EVENTS_LOG:-}" ]; then "${WORKDIR}/scripts/hub-sync.sh" >/dev/null || true; fi
 }
 
 if [ "$STAGED_COUNT" -eq 0 ]; then
